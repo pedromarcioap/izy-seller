@@ -1,0 +1,186 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String   @id @default(cuid())
+  email                 String   @unique
+  name                  String?
+  pinterestCredentials String?  // JSON com credenciais do Pinterest (produção)
+  pinterestSandboxCredentials String?  // JSON com credenciais do Pinterest (sandbox)
+  affiliateCredentials  String?  // JSON com credenciais de afiliado
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  // Relacionamentos
+  affiliateProducts     AffiliateProduct[]
+  pins                  Pin[]
+  boards                Board[]
+  automations           Automation[]
+  analytics             Analytics[]
+  notifications         Notification[]
+  bulkJobs              BulkJob[]
+}
+
+model AffiliateProduct {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  price       Float?
+  imageUrl    String?
+  productUrl  String
+  platform    String   // Amazon, Shopee, AliExpress
+  category    String?  // Categoria de psicologia
+  tags        String?  // Tags separadas por vírgula
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relacionamentos
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  pins Pin[]
+}
+
+model Board {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  category    String?  // Categoria de psicologia
+  isPublic    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relacionamentos
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  pins Pin[]
+}
+
+model Pin {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  imageUrl    String?
+  affiliateUrl String
+  pinterestPinId String? // ID do pin no Pinterest
+  status      String   @default("active") // active, paused, deleted
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relacionamentos
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  affiliateProductId String?
+  affiliateProduct AffiliateProduct? @relation(fields: [affiliateProductId], references: [id])
+  boardId          String?
+  board            Board?           @relation(fields: [boardId], references: [id])
+  automationId     String?
+  automation       Automation?      @relation(fields: [automationId], references: [id])
+  
+  analytics Analytics[]
+  conversions Conversion[]
+}
+
+model Automation {
+  id            String   @id @default(cuid())
+  name          String
+  description   String?
+  topic         String   // Tópico de psicologia
+  frequency     String   // daily, weekly, monthly, custom
+  customInterval Int?    // Intervalo em horas para frequência customizada
+  platforms     String?  // JSON array de plataformas
+  categories    String?  // JSON array de categorias
+  boardId       String?  // Board ID local
+  pinterestBoardId String? // Pinterest Board ID
+  status        String   @default("active") // active, paused
+  nextRun       DateTime? // Próxima execução
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relacionamentos
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  pins Pin[]
+}
+
+model Conversion {
+  id        String   @id @default(cuid())
+  pinId     String
+  revenue   Float
+  conversionType String  // purchase, lead, signup
+  createdAt DateTime @default(now())
+  
+  // Relacionamentos
+  pin Pin @relation(fields: [pinId], references: [id], onDelete: Cascade)
+  
+  @@index([pinId])
+  @@index([createdAt])
+}
+
+model Analytics {
+  id        String   @id @default(cuid())
+  views     Int      @default(0)
+  clicks    Int      @default(0)
+  saves     Int      @default(0)
+  revenue   Float    @default(0)
+  date      DateTime @default(now())
+  
+  // Relacionamentos
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pinId  String
+  pin    Pin    @relation(fields: [pinId], references: [id], onDelete: Cascade)
+  
+  @@unique([pinId, date])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // conversion, automation, bulk_job, system, insight
+  title     String
+  message   String
+  data      String?  // JSON data
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  
+  // Relacionamentos
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model BulkJob {
+  id            String   @id @default(cuid())
+  userId        String
+  status        String   // pending, processing, completed, failed
+  totalItems    Int
+  processedItems Int
+  failedItems   Int
+  errors        String?  // JSON array of errors
+  results       String?  // JSON results
+  createdAt     DateTime @default(now())
+  completedAt   DateTime?
+  
+  // Relacionamentos
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
